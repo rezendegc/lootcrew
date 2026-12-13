@@ -3,6 +3,9 @@
 A co-op 3D stealth heist game for 3 friends (up to 4), playable in the browser.
 
 ## Play
+
+**Live: https://rezendegc.github.io/lootcrew/** — one person clicks *Host a crew* and shares the 5-letter code; friends paste it and click *Join*.
+
 - Run `tools/serve.ps1` and open http://localhost:8765/. Or host the folder on any static web host, such as GitHub Pages.
 - One player clicks **Host a crew** and shares the 5-letter code. The others type it and click **Join**.
 - The host's browser saves crew progress: cash, cleared jobs, gear and skins. The same person should host each session.
