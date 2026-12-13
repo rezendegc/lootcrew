@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LOOT CREW - minigame harness</title>
+<link rel="stylesheet" href="css/minigames.css">
+<style>
+  html, body { margin: 0; background: #1a1d26; color: #e8dcc0; font-family: ui-monospace, Consolas, monospace; }
+  body { padding: 14px 18px; display: grid; grid-template-columns: 360px 1fr; gap: 20px; min-height: 100vh; box-sizing: border-box; }
+  h1 { font-size: 16px; letter-spacing: .15em; color: #ffb347; margin: 0 0 10px; }
+  .panel { display: flex; flex-direction: column; gap: 10px; }
+  .games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .games button, #abort { font: inherit; padding: 8px; background: #2a2216; color: #f1e3c2; border: 1px solid #8a6a30; border-radius: 5px; cursor: pointer; }
+  .games button:hover, #abort:hover { background: #3a2e1c; }
+  .tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 8px; font-size: 13px; }
+  label { white-space: nowrap; }
+  #log { height: 190px; overflow: auto; background: #0b0d14; border: 1px solid #333; padding: 6px; font-size: 12px; white-space: pre-wrap; }
+  #log .ok { color: #3ddc84; } #log .bad { color: #ff6b78; } #log .cancel { color: #aaa; } #log .sfx { color: #667; }
+  input[type=text] { font: inherit; background: #0b0d14; color: #e8dcc0; border: 1px solid #555; padding: 4px; width: 100%; box-sizing: border-box; }
+  .stage { display: flex; align-items: flex-start; justify-content: center; padding-top: 10px; }
+  #root { width: 640px; height: 460px; position: relative; background: rgba(0,0,0,.25); outline: 1px dashed #333; }
+</style>
+</head>
+<body>
+<script>
+  // Count live window/document listeners so leaks are visible (window.__listeners()).
+  (() => {
+    const live = new Set();
+    const add = EventTarget.prototype.addEventListener, rem = EventTarget.prototype.removeEventListener;
+    const cap = o => (typeof o === 'boolean' ? o : !!(o && o.capture));
+    const watched = t => t === window || t === document;
+    EventTarget.prototype.addEventListener = function (type, fn, opts) {
+      if (watched(this) && fn) live.add(this === window ? 'W|' + type + '|' + cap(opts) + '|' + fnId(fn) : 'D|' + type + '|' + cap(opts) + '|' + fnId(fn));
+      return add.call(this, type, fn, opts);
+    };
+    EventTarget.prototype.removeEventListener = function (type, fn, opts) {
+      if (watched(this) && fn) live.delete(this === window ? 'W|' + type + '|' + cap(opts) + '|' + fnId(fn) : 'D|' + type + '|' + cap(opts) + '|' + fnId(fn));
+      return rem.call(this, type, fn, opts);
+    };
+    let n = 0; const ids = new WeakMap();
+    function fnId(f) { if (!ids.has(f)) ids.set(f, ++n); return ids.get(f); }
+    window.__listeners = () => [...live];
+  })();
+</script>
+
+<div class="panel">
+  <h1>LOOT CREW &mdash; MINIGAMES</h1>
+  <div class="games" id="games"></div>
+  <div>Difficulty: <select id="diff"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+    &nbsp; <button id="abort">Abort (simulate cuffed)</button></div>
+  <div class="tools" id="tools"></div>
+  <div>params JSON: <input type="text" id="params" value='{"code":"4172"}'></div>
+  <div style="font-size:12px;color:#889">keypad: code "4172" (clear the field for none). safe: {"code":"12-40-7"}.<br>Baseline listeners (window/document): <span id="lc">0</span></div>
+  <div id="log"></div>
+</div>
+<div class="stage"><div id="root"></div></div>
+
+<script type="module">
+  import { MINIGAMES } from './js/minigames/index.js';
+  const TOOLS = ['pickpro', 'pickmaster', 'manual', 'stetho', 'cracker', 'cutter', 'drill2', 'gloves', 'loopkit'];
+  const $ = id => document.getElementById(id);
+  const root = $('root'), log = $('log');
+  const say = (t, cls) => { const d = document.createElement('div'); d.className = cls || ''; d.textContent = t; log.appendChild(d); log.scrollTop = 1e9; };
+  $('tools').innerHTML = TOOLS.map(t => `<label><input type="checkbox" data-tool="${t}"> ${t}</label>`).join('');
+
+  let ac = null, running = false;
+  let ctxAudio = null;
+  function blip(name) {
+    try {
+      ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctxAudio.createOscillator(), g = ctxAudio.createGain();
+      let f = 440 + (name.length * 37) % 500;
+      if (/fail|err|zap|jam|locked/.test(name)) { o.type = 'sawtooth'; f = 120 + (name.length * 7) % 60; }
+      else if (/success|open|ok|set/.test(name)) { o.type = 'triangle'; f = 760; }
+      else o.type = 'square';
+      o.frequency.value = f; g.gain.value = 0.04;
+      g.gain.exponentialRampToValueAtTime(0.0001, ctxAudio.currentTime + 0.09);
+      o.connect(g); g.connect(ctxAudio.destination); o.start(); o.stop(ctxAudio.currentTime + 0.1);
+    } catch (e) { /* ignore */ }
+  }
+  const sfx = name => { console.log('[sfx]', name); blip(name); window.__sfxLog = (window.__sfxLog || []); window.__sfxLog.push(name); };
+
+  async function start(id) {
+    if (running) { say('A minigame is already open - finish or abort it first.', 'bad'); return null; }
+    running = true; ac = new AbortController();
+    const tools = new Set([...document.querySelectorAll('[data-tool]:checked')].map(e => e.dataset.tool));
+    let params = {};
+    try { params = $('params').value.trim() ? JSON.parse($('params').value) : {}; } catch (e) { say('bad params JSON', 'bad'); }
+    const difficulty = +$('diff').value;
+    const ctx = { root, difficulty, tools, params, sfx, signal: ac.signal, debug: fn => { window.__dbg = fn; } };
+    say(`> ${id} d${difficulty} tools=[${[...tools]}]`);
+    const t0 = performance.now();
+    const res = await MINIGAMES[id].open(ctx);
+    running = false; ac = null;
+    say(`< ${id}: ${res}  (${((performance.now() - t0) / 1000).toFixed(1)}s)  root.children=${root.children.length}  window/doc listeners=${window.__listeners().length}`,
+      res === 'success' ? 'ok' : res === 'fail' ? 'bad' : 'cancel');
+    $('lc').textContent = window.__listeners().length;
+    return res;
+  }
+  window.startMinigame = start;
+  $('games').innerHTML = Object.keys(MINIGAMES).map(k => `<button data-g="${k}">${MINIGAMES[k].title}<br><small>${k}</small></button>`).join('');
+  $('games').addEventListener('click', e => { const b = e.target.closest('button'); if (b) start(b.dataset.g); });
+  $('abort').addEventListener('click', () => { if (ac) ac.abort(); });
+  $('lc').textContent = window.__listeners().length;
+</script>
+</body>
+</html>

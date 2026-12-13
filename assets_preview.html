@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><title>assets preview</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<pre id=out>loading...</pre>
+<script type=module>
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const files=["assets/models/civilian/businessman.glb","assets/models/civilian/suit_man.glb","assets/models/civilian/woman.glb","assets/models/crew/adventurer.glb","assets/models/crew/casual.glb","assets/models/crew/lis.glb","assets/models/crew/punk.glb","assets/models/crew/woman_adventurer.glb","assets/models/crew/woman_casual.glb","assets/models/crew/woman_tank.glb","assets/models/crew/worker.glb","assets/models/guard/swat.glb","assets/models/loot/artifact.glb","assets/models/loot/bonds.glb","assets/models/loot/cash.glb","assets/models/loot/crown.glb","assets/models/loot/diamond.glb","assets/models/loot/figurine.glb","assets/models/loot/gold.glb","assets/models/loot/goldbars.glb","assets/models/loot/jewels.glb","assets/models/loot/laptop.glb","assets/models/loot/vase.glb","assets/models/loot/watch.glb","assets/models/props/bed.glb","assets/models/props/bookshelf.glb","assets/models/props/boxes.glb","assets/models/props/bush.glb","assets/models/props/cabinet.glb","assets/models/props/car.glb","assets/models/props/chair.glb","assets/models/props/closet.glb","assets/models/props/computer.glb","assets/models/props/couch.glb","assets/models/props/counter.glb","assets/models/props/crate.glb","assets/models/props/desk.glb","assets/models/props/dumpster.glb","assets/models/props/fridge.glb","assets/models/props/pillar.glb","assets/models/props/plant.glb","assets/models/props/safe.glb","assets/models/props/server.glb","assets/models/props/shelf.glb","assets/models/props/sink.glb","assets/models/props/statue.glb","assets/models/props/table.glb","assets/models/props/tv.glb","assets/models/van/armored.glb","assets/models/van/van.glb"];
+const L=new GLTFLoader(); const res={};
+await Promise.all(files.map(f=>new Promise(r=>L.load(f,g=>{
+  const b=new THREE.Box3().setFromObject(g.scene,true), s=b.getSize(new THREE.Vector3());
+  res[f]={h:+s.y.toFixed(3),w:+s.x.toFixed(3),d:+s.z.toFixed(3),minY:+b.min.y.toFixed(3),clips:g.animations.map(a=>a.name+':'+a.duration.toFixed(2))};r();},undefined,e=>{res[f]={error:String(e&&e.message||e)};r();}))));
+window.RESULT=res; document.getElementById('out').textContent=JSON.stringify(res,null,1);
+</script>

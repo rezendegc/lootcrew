@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><body style="background:#111;color:#eee;font:12px monospace"><pre id="out">running…</pre>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+// Dev-only: builds every level headless (no rendering) and runs the host sim for 60 simulated seconds.
+import * as THREE from 'three';
+import { LEVELS } from './js/levels/index.js';
+import { World } from './js/world.js';
+import { GuardSim } from './js/guards.js';
+const out = [];
+for (const L of LEVELS) {
+  try {
+    const t0 = performance.now();
+    const W = new World(L, new THREE.Scene()); W.buildNav(); { const n = W.nav, Z = L.guardZone; if (Z) for (let j = 0; j < n.nz; j++) for (let i = 0; i < n.nx; i++) { const [x, z] = W.cellPos(i, j); if (x < Z[0] || x > Z[2] || z < Z[1] || z > Z[3]) n.grid[j * n.nx + i] = 1; } }
+    const fakeH = { S: { t: 0, det: 0, alarm: false }, flickerOn: false, lastKnown: {}, activePlayers: () => [], fx() {}, triggerAlarm() {}, cuff() {} };
+    const G = new GuardSim(W, fakeH); for (const g of L.guards) G.add(g);
+    let maxStuck = 0; const start = G.list.map(g => [g.x, g.z]); let moved = G.list.map(() => 0);
+    for (let i = 0; i < 1200; i++) { fakeH.S.t += 0.05; G.tick(0.05); G.list.forEach((g, k) => moved[k] = Math.max(moved[k], Math.hypot(g.x - start[k][0], g.z - start[k][1]))); }
+    const idle = G.list.filter((g, k) => g.def.path.length > 1 && moved[k] < 2).length;
+    let noPath = 0; for (const g of G.list) for (const p of g.def.path) if (!W.findPath(g.def.path[0][0], g.def.path[0][1], p[0], p[1])) noPath++;
+    out.push(`${L.id.padEnd(11)} ok  boxes=${W.boxes.length} guards=${G.list.length} stuckPatrollers=${idle} unreachableWaypoints=${noPath} ${(performance.now() - t0).toFixed(0)}ms`);
+  } catch (e) { out.push(`${L.id} ERROR ${e.message}\n${e.stack}`); }
+}
+document.getElementById('out').textContent = out.join('\n'); window.RESULT = out.join('\n');
+</script></body></html>

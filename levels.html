@@ -1,0 +1,326 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>LOOT CREW - level validator / preview</title>
+<style>
+ body{margin:0;background:#15181d;color:#ddd;font:13px/1.35 system-ui,sans-serif}
+ #bar{padding:6px 10px;background:#222831;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+ #main{display:flex;height:calc(100vh - 44px)}
+ #view{flex:1;min-width:0}
+ #view svg{width:100%;height:100%;background:#0e1115}
+ #side{width:420px;overflow:auto;padding:8px;background:#1a1e24;border-left:1px solid #333}
+ pre{white-space:pre-wrap;margin:0 0 10px;font:12px/1.3 Consolas,monospace}
+ #warn{color:#ffb86b} #info{color:#9fd}
+ label{cursor:pointer} select{font-size:14px}
+ .ok{color:#7e7}
+</style></head><body>
+<div id="bar"><select id="sel"></select>
+ <label><input type="checkbox" id="cReach"> reach grid</label>
+ <label><input type="checkbox" id="cLights" checked> lights</label>
+ <label><input type="checkbox" id="cLabels" checked> labels</label>
+ <span id="legend" style="opacity:.8"></span></div>
+<div id="main"><div id="view"></div><div id="side"><pre id="info"></pre><pre id="warn">loading...</pre></div></div>
+<script type="module">
+const EPS = 1e-6;
+let LEVELS = [];
+const warnEl = document.getElementById('warn');
+try { ({ LEVELS } = await import('./js/levels/index.js?' + Date.now())); }
+catch (e) { warnEl.textContent = 'IMPORT FAILED: ' + e.message + '\n' + (e.stack || ''); window.WARNINGS = { import: [String(e)] }; throw e; }
+
+const LOCKCOL = { null: '#7a7', pick: '#e6e63c', keypad: '#3cd7ff', hack: '#f25cf2', 'card:red': '#ff3b3b', 'card:blue': '#3b6bff', 'card:gold': '#d8962a' };
+const CARDCOL = { red: '#ff3b3b', blue: '#3b6bff', gold: '#e8b830' };
+const f1 = n => Math.round(n * 100) / 100;
+
+// ---------- geometry ----------
+const pbox = p => { const th = p.rot || 0; return { cx: p.x, cz: p.z, hw: p.w / 2, hd: p.d / 2, c: Math.cos(th), s: Math.sin(th) }; };
+const toLocal = (b, x, z) => { const dx = x - b.cx, dz = z - b.cz; return [dx * b.c - dz * b.s, dx * b.s + dz * b.c]; };
+const ptInProp = (p, x, z, m = 0) => { const b = pbox(p); const [lx, lz] = toLocal(b, x, z); return Math.abs(lx) <= b.hw + m && Math.abs(lz) <= b.hd + m; };
+function segHitsBox(p, x1, z1, x2, z2, shrink) {
+  const b = pbox(p); const [ax, az] = toLocal(b, x1, z1), [bx, bz] = toLocal(b, x2, z2);
+  const hw = b.hw - shrink, hd = b.hd - shrink; if (hw <= 0 || hd <= 0) return false;
+  let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+  for (const [o, d, h] of [[ax, dx, hw], [az, dz, hd]]) {
+    if (Math.abs(d) < 1e-9) { if (Math.abs(o) > h) return false; }
+    else { let ta = (-h - o) / d, tb = (h - o) / d; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return false; }
+  }
+  return true;
+}
+function aabb(p) {
+  const b = pbox(p); const xs = [], zs = [];
+  for (const lx of [-b.hw, b.hw]) for (const lz of [-b.hd, b.hd]) { xs.push(b.cx + lx * b.c + lz * b.s); zs.push(b.cz - lx * b.s + lz * b.c); }
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+}
+const inRect = (r, x, z, m = 0) => x >= r[0] - m && x <= r[2] + m && z >= r[1] - m && z <= r[3] + m;
+const rectDist = (r, x, z) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - z, 0, z - r[3]));
+
+function inGap(L, axis, line, pos) {
+  for (const d of L.doors || []) {
+    if (d.axis !== axis) continue;
+    const dl = axis === 'x' ? d.z : d.x, dp = axis === 'x' ? d.x : d.z;
+    if (Math.abs(dl - line) < 0.06 && Math.abs(dp - pos) <= (d.w || 1.2) / 2 + EPS) return true;
+  }
+  return false;
+}
+// returns blocking wall or null if segment passes cleanly (only through door gaps)
+function crossWall(L, x1, z1, x2, z2) {
+  for (const w of L.walls) {
+    const [a, b, c, d] = w;
+    if (b === d) {
+      const s1 = z1 - b, s2 = z2 - b;
+      if ((s1 < 0 && s2 < 0) || (s1 > 0 && s2 > 0) || s1 === s2) continue;
+      const t = s1 / (s1 - s2), x = x1 + (x2 - x1) * t;
+      if (x < Math.min(a, c) - EPS || x > Math.max(a, c) + EPS) continue;
+      if (inGap(L, 'x', b, x)) continue; return w;
+    } else if (a === c) {
+      const s1 = x1 - a, s2 = x2 - a;
+      if ((s1 < 0 && s2 < 0) || (s1 > 0 && s2 > 0) || s1 === s2) continue;
+      const t = s1 / (s1 - s2), z = z1 + (z2 - z1) * t;
+      if (z < Math.min(b, d) - EPS || z > Math.max(b, d) + EPS) continue;
+      if (inGap(L, 'z', a, z)) continue; return w;
+    }
+  }
+  return null;
+}
+function distToWallNotGap(L, x, z, m) {
+  for (const w of L.walls) {
+    const [a, b, c, d] = w;
+    if (b === d) { if (Math.abs(z - b) < m && x >= Math.min(a, c) - m && x <= Math.max(a, c) + m && !inGap(L, 'x', b, x)) return w; }
+    else { if (Math.abs(x - a) < m && z >= Math.min(b, d) - m && z <= Math.max(b, d) + m && !inGap(L, 'z', a, z)) return w; }
+  }
+  return null;
+}
+
+// ---------- reachability ----------
+function reach(L) {
+  const [x0, z0, x1, z1] = L.bounds, S = 0.5, OFF = 0.13;
+  const nx = Math.floor((x1 - x0) / S), nz = Math.floor((z1 - z0) / S);
+  const cx = i => x0 + OFF + S * i, cz = j => z0 + OFF + S * j;
+  const blocked = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = cx(i), z = cz(j);
+    if (x > x1 - 0.2 || z > z1 - 0.2) { blocked[j * nx + i] = 1; continue; }
+    for (const p of L.props || []) if (ptInProp(p, x, z, 0.2)) { blocked[j * nx + i] = 1; break; }
+  }
+  const cardsOpen = new Set(); let visited;
+  const cards = L.cards || [];
+  const doorCard = L.doors.filter(d => d.lock && String(d.lock).startsWith('card:'));
+  for (let iter = 0; iter < 6; iter++) {
+    visited = new Uint8Array(nx * nz);
+    const si = Math.min(nx - 1, Math.max(0, Math.round((L.van.x - x0 - OFF) / S))), sj = Math.min(nz - 1, Math.max(0, Math.round((L.van.z - z0 - OFF) / S)));
+    const q = [[si, sj]]; visited[sj * nx + si] = 1;
+    // wall test with locked-card doors treated as walls unless card owned
+    const closedCards = doorCard.filter(d => !cardsOpen.has(String(d.lock).slice(5)));
+    const L2 = { walls: L.walls, doors: L.doors.filter(d => !closedCards.includes(d)) };
+    while (q.length) {
+      const [i, j] = q.pop(); const x = cx(i), z = cz(j);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+        const k = nj * nx + ni; if (visited[k] || blocked[k]) continue;
+        if (crossWall(L2, x, z, cx(ni), cz(nj))) continue;
+        visited[k] = 1; q.push([ni, nj]);
+      }
+    }
+    const isR = (x, z) => reached(L2, visited, nx, nz, cx, cz, x, z);
+    let changed = false;
+    for (const c of cards) if (!cardsOpen.has(c.color) && isR(c.x, c.z)) { cardsOpen.add(c.color); changed = true; }
+    if (!changed) { return { visited, nx, nz, cx, cz, L2, cardsOpen, isR }; }
+  }
+  return null;
+}
+function codeInNotes(L, code) {
+  code = String(code); const txt = L.notes.map(n => n.text);
+  if (txt.some(t => t.includes(code))) return true;
+  const parts = code.split(/[-\s]/).filter(Boolean); return parts.length > 1 && parts.every(p => txt.some(t => t.includes(p)));
+}
+function reached(L2, visited, nx, nz, cx, cz, x, z) {
+  const R = 1.5;
+  for (let j = 0; j < nz; j++) { const dz = cz(j) - z; if (Math.abs(dz) > R) continue;
+    for (let i = 0; i < nx; i++) { if (!visited[j * nx + i]) continue; const dx = cx(i) - x; if (Math.abs(dx) > R || dx * dx + dz * dz > R * R) continue;
+      if (!crossWall(L2, cx(i), cz(j), x, z)) return true; } }
+  return false;
+}
+
+// ---------- validation ----------
+function validate(L) {
+  const W = []; const w = s => W.push(s);
+  for (const k of ['id', 'name', 'blurb', 'order', 'timeLimit', 'police', 'difficulty', 'ambient', 'ground', 'bounds', 'guardZone', 'van', 'floors', 'ceilingH', 'walls', 'doors', 'windows', 'props', 'hides', 'loot', 'containers', 'cards', 'notes', 'guards', 'cameras', 'lasers', 'panels', 'events', 'lights'])
+    if (L[k] === undefined) w(`missing field ${k}`);
+  if (W.length) return W;
+  const B = L.bounds, GZ = L.guardZone;
+  // ids
+  const seen = new Map();
+  for (const [kind, arr] of [['door', L.doors], ['loot', L.loot], ['container', L.containers], ['camera', L.cameras], ['laser', L.lasers], ['panel', L.panels]])
+    for (const o of arr) { if (!o.id) w(`${kind} without id`); else if (seen.has(o.id)) w(`duplicate id '${o.id}' (${kind} & ${seen.get(o.id)})`); else seen.set(o.id, kind); }
+  if (L.events.length < 2) w(`only ${L.events.length} events (need >=2)`);
+  // axis-aligned walls & in bounds
+  for (const wl of L.walls) {
+    if (wl.length < 4 || (wl[0] !== wl[2] && wl[1] !== wl[3])) w(`wall not axis-aligned: [${wl}]`);
+    if (!inRect(B, wl[0], wl[1]) || !inRect(B, wl[2], wl[3])) w(`wall outside bounds: [${wl}]`);
+  }
+  const wallOn = (axis, x, z, half) => L.walls.find(wl => axis === 'x'
+    ? (wl[1] === wl[3] && Math.abs(wl[1] - z) < 0.06 && Math.min(wl[0], wl[2]) - 0.01 <= x - half && Math.max(wl[0], wl[2]) + 0.01 >= x + half)
+    : (wl[0] === wl[2] && Math.abs(wl[0] - x) < 0.06 && Math.min(wl[1], wl[3]) - 0.01 <= z - half && Math.max(wl[1], wl[3]) + 0.01 >= z + half));
+  const span = o => { const h = (o.w || 1.2) / 2; return o.axis === 'x' ? [o.x - h, o.x + h, o.z] : [o.z - h, o.z + h, o.x]; };
+  for (const d of L.doors) {
+    if (d.axis !== 'x' && d.axis !== 'z') w(`door ${d.id} bad axis`);
+    if (!wallOn(d.axis, d.x, d.z, (d.w || 1.2) / 2)) w(`door ${d.id} (${d.x},${d.z}) not on a wall segment of axis ${d.axis}`);
+    if (d.lock && !(d.lock in LOCKCOL)) w(`door ${d.id} unknown lock ${d.lock}`);
+    if (d.lock === 'keypad' || d.lock === 'safe') { if (!d.code) w(`door ${d.id} keypad without code`); else if (!codeInNotes(L, d.code)) w(`door ${d.id} code ${d.code} not found in any note`); }
+    if (d.lock && d.lock.startsWith('card:') && !L.cards.some(c => c.color === d.lock.slice(5))) w(`door ${d.id} needs ${d.lock} but no such card in level`);
+  }
+  for (const wi of L.windows) {
+    if (!wallOn(wi.axis, wi.x, wi.z, (wi.w || 1.6) / 2)) w(`window (${wi.x},${wi.z}) not on a wall segment of axis ${wi.axis}`);
+    for (const d of L.doors) if (d.axis === wi.axis) { const [a1, a2, l1] = span(wi), [b1, b2, l2] = span(d); if (Math.abs(l1 - l2) < 0.06 && a1 < b2 && b1 < a2) w(`window (${wi.x},${wi.z}) overlaps door ${d.id}`); }
+  }
+  for (let i = 0; i < L.doors.length; i++) for (let j = i + 1; j < L.doors.length; j++) {
+    const a = L.doors[i], b = L.doors[j]; if (a.axis !== b.axis) continue;
+    const [a1, a2, l1] = span(a), [b1, b2, l2] = span(b); if (Math.abs(l1 - l2) < 0.06 && a1 < b2 && b1 < a2) w(`doors ${a.id} and ${b.id} overlap`);
+  }
+  // van / spawn
+  if (!inRect(B, L.van.x, L.van.z, -3)) w(`van not inside bounds`);
+  if (inRect(GZ, L.van.x, L.van.z) || rectDist(GZ, L.van.x, L.van.z) < 6) w(`van/spawn area within 6m of guardZone (dist ${f1(rectDist(GZ, L.van.x, L.van.z))})`);
+  if (!(GZ[0] >= B[0] && GZ[1] >= B[1] && GZ[2] <= B[2] && GZ[3] <= B[3])) w('guardZone not inside bounds');
+  const ext = L.doors.map(d => Math.hypot(d.x - L.van.x, d.z - L.van.z)); const nearest = Math.min(...ext);
+  if (nearest > 30) w(`van is ${f1(nearest)}m from nearest door (>30)`);
+  if (nearest < 6) w(`van is only ${f1(nearest)}m from nearest door`);
+  // props
+  const P = L.props;
+  P.forEach((p, i) => {
+    if (!p.t || !(p.w > 0) || !(p.d > 0) || !(p.h > 0)) w(`prop #${i} (${p.t}) bad size`);
+    const bb = aabb(p); if (bb[0] < B[0] || bb[1] < B[1] || bb[2] > B[2] || bb[3] > B[3]) w(`prop #${i} ${p.t} (${p.x},${p.z}) outside bounds`);
+    for (const wl of L.walls) if (segHitsBox(p, wl[0], wl[1], wl[2], wl[3], 0.05)) { w(`prop #${i} ${p.t} (${p.x},${p.z}) overlaps wall [${wl}]`); break; }
+    for (let j = i + 1; j < P.length; j++) {
+      const q = P[j], bq = aabb(q); const ox = Math.min(bb[2], bq[2]) - Math.max(bb[0], bq[0]), oz = Math.min(bb[3], bq[3]) - Math.max(bb[1], bq[1]);
+      if (ox > 0.02 && oz > 0.02) { const ar = Math.min(p.w * p.d, q.w * q.d); if (ox * oz > 0.25 * ar) w(`props #${i} ${p.t} (${p.x},${p.z}) & #${j} ${q.t} (${q.x},${q.z}) overlap heavily`); }
+    }
+  });
+  for (const d of L.doors) {
+    const along = d.axis === 'x' ? [1, 0] : [0, 1], perp = d.axis === 'x' ? [0, 1] : [1, 0];
+    for (const off of [-0.45, 0, 0.45]) for (const p of P) {
+      const sx = d.x + along[0] * off, sz = d.z + along[1] * off;
+      if (segHitsBox(p, sx - perp[0] * 0.9, sz - perp[1] * 0.9, sx + perp[0] * 0.9, sz + perp[1] * 0.9, 0.02)) { w(`prop ${p.t} (${p.x},${p.z}) blocks door ${d.id}`); break; }
+    }
+  }
+  // points: loot / containers / etc.
+  const pt = (kind, o) => {
+    if (!inRect(B, o.x, o.z)) w(`${kind} ${o.id || ''} (${o.x},${o.z}) outside bounds`);
+    if (distToWallNotGap(L, o.x, o.z, 0.12)) w(`${kind} ${o.id || ''} (${o.x},${o.z}) inside a wall`);
+  };
+  L.loot.forEach(o => pt('loot', o)); L.containers.forEach(o => pt('container', o)); L.cards.forEach(o => pt('card', o));
+  L.notes.forEach(o => pt('note', o)); L.panels.forEach(o => pt('panel', o)); L.hides.forEach(o => pt('hide', { ...o, id: o.t }));
+  L.cameras.forEach(o => { if (!inRect(B, o.x, o.z)) w(`camera ${o.id} outside bounds`); });
+  L.lasers.forEach(o => { for (const q of [o.a, o.b]) if (!inRect(B, q[0], q[2])) w(`laser ${o.id} outside bounds`); if (o.a[1] < 0 || o.b[1] > 3.2) w(`laser ${o.id} odd height`); });
+  for (const h of L.hides) for (const p of P) if (ptInProp(p, h.x, h.z, 0)) { w(`hide ${h.t} (${h.x},${h.z}) inside prop ${p.t}`); break; }
+  const cont = new Map(L.containers.map(c => [c.id, c]));
+  for (const l of L.loot) if (l.inside && !cont.has(l.inside)) w(`loot ${l.id} inside unknown container ${l.inside}`);
+  for (const c of L.containers) {
+    if (['safe', 'keypad'].includes(c.game)) {
+      if (c.code == null) w(`container ${c.id} (${c.game}) has no code`);
+      else if (!codeInNotes(L, c.code)) w(`container ${c.id} code ${c.code} not in any note (full or every part)`);
+    } else if (!['drill', 'pick', 'glass', 'steady'].includes(c.game)) w(`container ${c.id} unknown game ${c.game}`);
+    if (!L.loot.some(l => l.inside === c.id)) w(`container ${c.id} holds no loot`);
+  }
+  const ctl = new Set([...L.cameras.map(c => c.id), ...L.lasers.map(c => c.id)]);
+  for (const p of L.panels) for (const id of p.controls || []) if (!ctl.has(id)) w(`panel ${p.id} controls unknown id ${id}`);
+  // guards & paths
+  const pathCheck = (name, path, zone) => {
+    path.forEach(([x, z], i) => {
+      if (!inRect(B, x, z)) w(`${name} point ${i} (${x},${z}) outside bounds`);
+      if (zone && !inRect(GZ, x, z)) w(`${name} point ${i} (${x},${z}) outside guardZone`);
+      if (zone) for (const p of P) if (ptInProp(p, x, z, 0.1)) { w(`${name} point ${i} (${x},${z}) inside prop ${p.t} (${p.x},${p.z})`); break; }
+      if (distToWallNotGap(L, x, z, 0.15)) w(`${name} point ${i} (${x},${z}) on a wall`);
+    });
+    for (let i = 0; i < path.length; i++) {
+      if (path.length < 2) break; if (i === path.length - 1 && name.startsWith('shift')) break;
+      const a = path[i], b = path[(i + 1) % path.length];
+      const bw = crossWall(L, a[0], a[1], b[0], b[1]); if (bw) w(`${name} segment ${i} (${a})->(${b}) crosses wall [${bw}]`);
+      if (zone) for (const p of P) if (p.h > 0.3 && segHitsBox(p, a[0], a[1], b[0], b[1], 0.05)) { w(`${name} segment ${i} (${a})->(${b}) passes through prop ${p.t} (${p.x},${p.z})`); break; }
+    }
+  };
+  L.guards.forEach((g, i) => { pathCheck(`guard${i + 1}`, g.path, true); const d0 = Math.hypot(g.path[0][0] - L.van.x, g.path[0][1] - L.van.z); if (d0 < 10) w(`guard${i + 1} first waypoint only ${f1(d0)}m from van (<10)`); });
+  L.events.forEach((e, i) => {
+    if (e.t === 'civilian') pathCheck(`civilian${i}`, e.path, false);
+    if (e.t === 'shift') pathCheck(`shift${i}`, e.path, true);
+    if (e.t === 'phone' && !inRect(GZ, e.x, e.z)) w(`phone event outside guardZone`);
+  });
+  // reachability
+  const r = reach(L);
+  if (!r) w('reachability: card iteration did not converge');
+  else {
+    window.__reach = window.__reach || {}; window.__reach[L.id] = r;
+    const chk = (kind, o, label) => { if (!r.isR(o.x, o.z)) w(`UNREACHABLE ${kind} ${label} (${o.x},${o.z})`); };
+    for (const l of L.loot) { if (l.inside) { const c = cont.get(l.inside); if (c && !r.isR(c.x, c.z)) w(`UNREACHABLE loot ${l.id} (container ${c.id} unreachable)`); } else chk('loot', l, l.id); }
+    for (const c of L.containers) chk('container', c, c.id);
+    for (const c of L.cards) chk('card', c, c.color);
+    for (const n of L.notes) chk('note', n, JSON.stringify(n.text.slice(0, 16)));
+    for (const p of L.panels) chk('panel', p, p.id);
+    for (const d of L.doors) { if (!r.isR(d.x, d.z)) w(`UNREACHABLE door ${d.id}`); }
+  }
+  return W;
+}
+
+// ---------- rendering ----------
+function render(L) {
+  const B = L.bounds, pad = 2; const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const FLOOR = { wood: '#5a4330', tile: '#4a5560', carpet: '#5a3b4a', marble: '#7a7f8a', concrete: '#444a50' };
+  const GROUND = { grass: '#1f3a22', asphalt: '#26282c', concrete: '#3a3d42', sand: '#6a5c3a' };
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B[0] - pad} ${B[1] - pad} ${B[2] - B[0] + 2 * pad} ${B[3] - B[1] + 2 * pad}" preserveAspectRatio="xMidYMid meet" font-family="sans-serif">`;
+  s += `<rect x="${B[0]}" y="${B[1]}" width="${B[2] - B[0]}" height="${B[3] - B[1]}" fill="${GROUND[L.ground] || '#222'}" stroke="#889" stroke-width=".15" stroke-dasharray=".6 .4"/>`;
+  // grid
+  for (let x = Math.ceil(B[0] / 10) * 10; x <= B[2]; x += 10) s += `<line x1="${x}" y1="${B[1]}" x2="${x}" y2="${B[3]}" stroke="#fff" stroke-opacity=".07" stroke-width=".06"/><text x="${x + .2}" y="${B[1] + 1}" font-size=".9" fill="#789">${x}</text>`;
+  for (let z = Math.ceil(B[1] / 10) * 10; z <= B[3]; z += 10) s += `<line x1="${B[0]}" y1="${z}" x2="${B[2]}" y2="${z}" stroke="#fff" stroke-opacity=".07" stroke-width=".06"/><text x="${B[0] + .2}" y="${z - .2}" font-size=".9" fill="#789">${z}</text>`;
+  for (const f of L.floors) { const r = f.rect; s += `<rect x="${r[0]}" y="${r[1]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}" fill="${FLOOR[f.mat] || '#555'}"/>`; if (f.dark) s += `<rect x="${r[0]}" y="${r[1]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}" fill="#000" fill-opacity=".45"/>`; }
+  const GZ = L.guardZone; s += `<rect x="${GZ[0]}" y="${GZ[1]}" width="${GZ[2] - GZ[0]}" height="${GZ[3] - GZ[1]}" fill="none" stroke="#f90" stroke-width=".2" stroke-dasharray="1 .5"/>`;
+  if (document.getElementById('cReach').checked && window.__reach?.[L.id]) { const r = window.__reach[L.id]; for (let j = 0; j < r.nz; j++) for (let i = 0; i < r.nx; i++) if (r.visited[j * r.nx + i]) s += `<rect x="${r.cx(i) - .25}" y="${r.cz(j) - .25}" width=".5" height=".5" fill="#4f4" fill-opacity=".18"/>`; }
+  // props
+  for (const p of L.props) { const fill = p.h < 0.5 ? '#9a9a9a' : p.h < 1.1 ? '#7d8791' : p.h < 1.9 ? '#4c74b0' : '#2a2f3a'; const deg = -(p.rot || 0) * 180 / Math.PI;
+    s += `<g transform="translate(${p.x} ${p.z}) rotate(${deg})"><rect x="${-p.w / 2}" y="${-p.d / 2}" width="${p.w}" height="${p.d}" fill="${fill}" stroke="#111" stroke-width=".06"/>${p.d > 0.2 ? `<line x1="${-p.w / 2}" y1="${p.d / 2}" x2="${p.w / 2}" y2="${p.d / 2}" stroke="#fff" stroke-opacity=".5" stroke-width=".08"/>` : ''}</g>`;
+    if (document.getElementById('cLabels').checked && p.w * p.d > 1.4) s += `<text x="${p.x}" y="${p.z + .2}" font-size=".5" fill="#fff" fill-opacity=".7" text-anchor="middle">${e(p.t)}</text>`; }
+  // walls
+  for (const w of L.walls) s += `<line x1="${w[0]}" y1="${w[1]}" x2="${w[2]}" y2="${w[3]}" stroke="#d8dde6" stroke-width=".22" stroke-linecap="square"/>`;
+  for (const wi of L.windows) { const h = (wi.w || 1.6) / 2, [a, b, c, d] = wi.axis === 'x' ? [wi.x - h, wi.z, wi.x + h, wi.z] : [wi.x, wi.z - h, wi.x, wi.z + h]; s += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#6cf" stroke-width=".26"/>`; }
+  for (const d of L.doors) { const h = (d.w || 1.2) / 2, [a, b, c, dd] = d.axis === 'x' ? [d.x - h, d.z, d.x + h, d.z] : [d.x, d.z - h, d.x, d.z + h]; const col = LOCKCOL[d.lock] || '#fff';
+    s += `<line x1="${a}" y1="${b}" x2="${c}" y2="${dd}" stroke="#0e1115" stroke-width=".3"/><line x1="${a}" y1="${b}" x2="${c}" y2="${dd}" stroke="${col}" stroke-width=".22" stroke-dasharray="${d.lock ? '0' : '.25 .15'}"/>`;
+    if (document.getElementById('cLabels').checked) s += `<text x="${d.x + (d.axis === 'z' ? .3 : 0)}" y="${d.z - (d.axis === 'x' ? .3 : 0)}" font-size=".42" fill="${col}">${e(d.id)}</text>`; }
+  for (const h of L.hides) s += `<rect x="${h.x - .45}" y="${h.z - .45}" width=".9" height=".9" rx=".3" fill="#2f8f3f" fill-opacity=".8" stroke="#8f8" stroke-width=".06"/><text x="${h.x}" y="${h.z + .15}" font-size=".5" text-anchor="middle" fill="#fff">${h.t[0].toUpperCase()}</text>`;
+  // lights
+  if (document.getElementById('cLights').checked) for (const l of L.lights) s += `<circle cx="${l.x}" cy="${l.z}" r=".25" fill="${typeof l.color === 'number' ? '#' + l.color.toString(16).padStart(6, '0') : '#ffd070'}" fill-opacity=".9"/>`;
+  // cameras
+  for (const c of L.cameras) { const sw = c.sweep ?? 1.4, fov = c.fov ?? 0.7, rg = c.range ?? 10, a0 = c.yaw - sw / 2 - fov / 2, a1 = c.yaw + sw / 2 + fov / 2; let pts = `${c.x},${c.z}`; for (let k = 0; k <= 16; k++) { const a = a0 + (a1 - a0) * k / 16; pts += ` ${f1(c.x + Math.sin(a) * rg)},${f1(c.z + Math.cos(a) * rg)}`; }
+    s += `<polygon points="${pts}" fill="#f55" fill-opacity=".12" stroke="#f55" stroke-opacity=".4" stroke-width=".08"/><circle cx="${c.x}" cy="${c.z}" r=".3" fill="#f55"/><line x1="${c.x}" y1="${c.z}" x2="${c.x + Math.sin(c.yaw) * 1.5}" y2="${c.z + Math.cos(c.yaw) * 1.5}" stroke="#fff" stroke-width=".1"/><text x="${c.x + .35}" y="${c.z - .35}" font-size=".45" fill="#faa">${e(c.id)}</text>`; }
+  for (const l of L.lasers) { s += `<line x1="${l.a[0]}" y1="${l.a[2]}" x2="${l.b[0]}" y2="${l.b[2]}" stroke="#f22" stroke-width=".14"/><text x="${(l.a[0] + l.b[0]) / 2}" y="${(l.a[2] + l.b[2]) / 2 - .25}" font-size=".4" fill="#f88">${e(l.id)}${l.a[1] > 1.2 ? ' hi' : ''}</text>`;
+    if (l.move) s += `<line x1="${l.a[0] + l.move.d[0]}" y1="${l.a[2] + l.move.d[2]}" x2="${l.b[0] + l.move.d[0]}" y2="${l.b[2] + l.move.d[2]}" stroke="#f22" stroke-width=".1" stroke-dasharray=".4 .3" stroke-opacity=".7"/>`; }
+  for (const p of L.panels) s += `<rect x="${p.x - .3}" y="${p.z - .3}" width=".6" height=".6" fill="#a6f" stroke="#fff" stroke-width=".06"/><text x="${p.x + .4}" y="${p.z + .15}" font-size=".42" fill="#dcf">${e(p.id)}:${p.game}</text>`;
+  for (const c of L.containers) s += `<rect x="${c.x - .5}" y="${c.z - .5}" width="1" height="1" fill="#c6a" fill-opacity=".9" stroke="#fff" stroke-width=".07"/><text x="${c.x}" y="${c.z + 1.1}" font-size=".42" text-anchor="middle" fill="#fcf">${e(c.id)}:${c.game}</text>`;
+  for (const c of L.cards) s += `<polygon points="${c.x},${c.z - .45} ${c.x + .45},${c.z} ${c.x},${c.z + .45} ${c.x - .45},${c.z}" fill="${CARDCOL[c.color]}" stroke="#fff" stroke-width=".07"/>`;
+  for (const n of L.notes) s += `<rect x="${n.x - .25}" y="${n.z - .25}" width=".5" height=".5" fill="#ff8" stroke="#a80" stroke-width=".05"/>`;
+  for (const l of L.loot) { const v = l.value >= 1e6 ? (l.value / 1e6).toFixed(1) + 'M' : l.value >= 1000 ? (l.value / 1000).toFixed(l.value % 1000 ? 1 : 0) + 'k' : l.value;
+    s += `<circle cx="${l.x}" cy="${l.z}" r=".38" fill="${l.high ? '#f93' : '#fd3'}" stroke="${l.inside ? '#f0f' : '#000'}" stroke-width=".09"${l.heavy ? ' stroke-dasharray=".2 .1"' : ''}/>`;
+    if (document.getElementById('cLabels').checked) s += `<text x="${l.x + .45}" y="${l.z + .15}" font-size=".5" fill="#fe8" stroke="#000" stroke-width=".05" paint-order="stroke">$${v}</text>`; }
+  // guards
+  L.guards.forEach((g, i) => { const pts = g.path.map(p => p.join(',')).join(' ');
+    if (g.path.length > 1) s += `<polyline points="${pts} ${g.path[0].join(',')}" fill="none" stroke="#f44" stroke-width=".13" stroke-dasharray=".5 .3"/>`;
+    for (const p of g.path) s += `<circle cx="${p[0]}" cy="${p[1]}" r=".12" fill="#f88"/>`;
+    s += `<circle cx="${g.path[0][0]}" cy="${g.path[0][1]}" r=".5" fill="#e22" stroke="#fff" stroke-width=".08"/><text x="${g.path[0][0]}" y="${g.path[0][1] + .17}" font-size=".5" text-anchor="middle" fill="#fff">G${i + 1}</text>`; });
+  const EVC = { civilian: '#5cf', shift: '#f6a', patrolCar: '#fa3' };
+  for (const ev of L.events) { if (ev.path) { s += `<polyline points="${ev.path.map(p => p.join(',')).join(' ')}" fill="none" stroke="${EVC[ev.t]}" stroke-width=".16" stroke-dasharray="${ev.t === 'shift' ? '.6 .3' : '.2 .25'}"/><text x="${ev.path[0][0]}" y="${ev.path[0][1] - .3}" font-size=".5" fill="${EVC[ev.t]}">${ev.t}${ev.at ? '@' + ev.at : ''}</text>`; }
+    if (ev.t === 'phone') s += `<text x="${ev.x}" y="${ev.z}" font-size=".9" text-anchor="middle">&#9742;</text>`; }
+  const v = L.van; s += `<g transform="translate(${v.x} ${v.z}) rotate(${-(v.rot || 0) * 180 / Math.PI})"><rect x="-1.1" y="-2.6" width="2.2" height="5.2" rx=".3" fill="#2d8" stroke="#fff" stroke-width=".1"/><text y=".2" font-size=".7" text-anchor="middle" fill="#012">VAN</text></g>`;
+  return s + '</svg>';
+}
+
+function stats(L) {
+  const total = L.loot.reduce((a, l) => a + l.value, 0), shifts = L.events.filter(e => e.t === 'shift').length;
+  return `${L.order}. ${L.name}  [${L.id}]\n${L.bounds[2] - L.bounds[0]}x${L.bounds[3] - L.bounds[1]} m  | guards ${L.guards.length}${shifts ? '+' + shifts + ' shift' : ''} | cams ${L.cameras.length} | lasers ${L.lasers.length} (${L.lasers.filter(l => l.move).length} moving)\nloot ${L.loot.length} items = $${total.toLocaleString()} | limit ${L.timeLimit}s | events: ${L.events.map(e => e.t).join(',')}\ncontainers ${L.containers.map(c => c.id + ':' + c.game).join(' ')}\n`;
+}
+
+const sel = document.getElementById('sel');
+const ALL = {};
+LEVELS.forEach((L, i) => { let w; try { w = validate(L); } catch (e) { w = ['VALIDATOR CRASH: ' + e.message + ' ' + (e.stack || '').split('\n')[1]]; } ALL[L.id] = w; sel.add(new Option(`${i + 1}. ${L.name} (${w.length} warnings)`, i)); });
+window.WARNINGS = ALL; window.__validate = validate; window.__LEVELS = LEVELS;
+warnEl.textContent = LEVELS.map(L => `== ${L.id}: ${ALL[L.id].length ? ALL[L.id].length + ' warning(s)' : 'OK'}\n` + ALL[L.id].map(x => '  - ' + x).join('\n')).join('\n') + `\n\nTOTAL warnings: ${Object.values(ALL).reduce((a, b) => a + b.length, 0)}`;
+function show() { const L = LEVELS[+sel.value]; if (!L) return; document.getElementById('view').innerHTML = render(L); document.getElementById('info').textContent = stats(L); location.hash = L.id; }
+sel.onchange = show; for (const id of ['cReach', 'cLights', 'cLabels']) document.getElementById(id).onchange = show;
+const h = location.hash.slice(1); const hi = LEVELS.findIndex(l => l.id === h); if (hi >= 0) sel.value = hi;
+document.getElementById('legend').innerHTML = 'doors: <b style="color:#7a7">open</b> <b style="color:#e6e63c">pick</b> <b style="color:#3cd7ff">keypad</b> <b style="color:#f25cf2">hack</b> <b style="color:#ff3b3b">red</b> <b style="color:#3b6bff">blue</b> <b style="color:#d8962a">gold</b> | props: grey&lt;1.1 (no hide) blue&ge;1.1 (crouch cover) dark&ge;1.9 | orange=guardZone';
+show();
+window.showLevel = i => { sel.value = i; show(); };
+</script></body></html>

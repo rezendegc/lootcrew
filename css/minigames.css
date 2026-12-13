@@ -1,0 +1,61 @@
+/* LOOT CREW - shared minigame styling (noir heist: navy/black panel, brass/amber accents) */
+.mg-frame {
+  --mg-bg1: #0f1830;
+  --mg-bg2: #05070d;
+  --mg-brass: #c9923a;
+  --mg-amber: #ffb347;
+  --mg-text: #f1e3c2;
+  --mg-dim: #8f8a7a;
+  --mg-ok: #3ddc84;
+  --mg-bad: #ff4d5a;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--mg-text);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 15px;
+  background: radial-gradient(ellipse at 50% 0%, var(--mg-bg1) 0%, var(--mg-bg2) 75%);
+  border: 2px solid var(--mg-brass);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #000, 0 0 28px rgba(255, 179, 71, .18), 0 12px 40px rgba(0, 0, 0, .7), inset 0 0 40px rgba(0, 0, 0, .6);
+  user-select: none;
+  -webkit-user-select: none;
+  animation: mg-in .18s ease-out;
+}
+@keyframes mg-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+.mg-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 8px 14px 4px;
+}
+.mg-title { font-size: 18px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mg-amber); text-shadow: 0 0 10px rgba(255, 179, 71, .45); }
+.mg-esc { font-size: 12px; color: var(--mg-dim); letter-spacing: .08em; }
+.mg-bar { height: 5px; margin: 0 14px; background: #000; border: 1px solid #2a2418; border-radius: 3px; overflow: hidden; visibility: hidden; }
+.mg-bar.on { visibility: visible; }
+.mg-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--mg-brass), var(--mg-amber)); box-shadow: 0 0 8px var(--mg-amber); transform-origin: left; }
+.mg-bar.low i { background: linear-gradient(90deg, #a01826, var(--mg-bad)); box-shadow: 0 0 8px var(--mg-bad); }
+.mg-hint { padding: 5px 14px 2px; min-height: 22px; font-size: 14px; color: var(--mg-text); opacity: .85; letter-spacing: .02em; }
+.mg-body { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 10px 10px; }
+.mg-canvas { display: block; touch-action: none; border-radius: 8px; max-width: 100%; }
+
+.mg-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .18s ease-out; border-radius: 10px; }
+.mg-flash.show { opacity: 1; }
+.mg-flash.ok { background: radial-gradient(circle, rgba(61, 220, 132, .35), rgba(61, 220, 132, .12)); box-shadow: inset 0 0 60px rgba(61, 220, 132, .7); }
+.mg-flash.bad { background: radial-gradient(circle, rgba(255, 77, 90, .38), rgba(255, 77, 90, .14)); box-shadow: inset 0 0 60px rgba(255, 77, 90, .8); }
+.mg-frame.is-ok { border-color: var(--mg-ok); }
+.mg-frame.is-bad { border-color: var(--mg-bad); }
+
+.mg-btn {
+  font: inherit; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--mg-text); background: linear-gradient(#2a2216, #14100a);
+  border: 1px solid var(--mg-brass); border-radius: 6px; padding: 8px 16px; cursor: pointer;
+  transition: transform .08s, box-shadow .15s, background .15s;
+}
+.mg-btn:hover { box-shadow: 0 0 12px rgba(255, 179, 71, .5); background: linear-gradient(#3a2e1c, #1c160c); }
+.mg-btn:active { transform: translateY(1px) scale(.98); }
+.mg-shake { animation: mg-shake .32s; }
+@keyframes mg-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }

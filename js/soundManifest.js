@@ -1,0 +1,25 @@
+// Sound manifest: maps sound names (DESIGN.md section 7) to CC0 files in assets/sounds/.
+// Names without a file are synthesized by the game instead.
+export const SOUNDS = {
+  footstep: ['assets/sounds/footstep1.ogg', 'assets/sounds/footstep2.ogg', 'assets/sounds/footstep3.ogg'],
+  footstep_run: ['assets/sounds/footstep_run1.ogg', 'assets/sounds/footstep_run2.ogg'],
+  land: 'assets/sounds/land.ogg',
+  grab: 'assets/sounds/grab.ogg',
+  deposit: 'assets/sounds/deposit.ogg',
+  door_open: 'assets/sounds/door_open.ogg',
+  door_locked: 'assets/sounds/door_locked.ogg',
+  unlock: 'assets/sounds/unlock.ogg',
+  lock_open: 'assets/sounds/unlock.ogg',
+  slap: 'assets/sounds/slap.ogg',
+  cuff: 'assets/sounds/cuff.ogg',
+  glass_break: 'assets/sounds/glass_break.ogg',
+  glass_cut: 'assets/sounds/glass_cut.ogg',
+  pin_click: 'assets/sounds/pin_click.ogg',
+  pin_set: 'assets/sounds/pin_set.ogg',
+  wire_cut: 'assets/sounds/wire_cut.ogg',
+  keypad_beep: 'assets/sounds/keypad_beep.ogg',
+  cash: 'assets/sounds/cash.ogg',
+  van_door: 'assets/sounds/van_door.ogg',
+  van_engine: 'assets/sounds/van_engine.ogg',
+  van_drive: 'assets/sounds/van_drive.ogg',
+};

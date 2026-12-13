@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LOOT CREW</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/minigames.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<div id="game"></div>
+<div id="labels"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="hud-top">
+    <div id="hud-level"></div>
+    <div id="hud-timer">0:00</div>
+    <div id="hud-loot">$0</div>
+  </div>
+  <div id="hud-det"><div id="hud-det-fill"></div><span>DETECTION</span></div>
+  <div id="hud-alarm" class="hidden">ALARM — POLICE IN <b id="hud-police">60</b>s</div>
+  <div id="hud-crew"></div>
+  <div id="hud-carry"></div>
+  <div id="hud-prompt" class="hidden"></div>
+  <div id="hud-hold" class="hidden"><div id="hud-hold-fill"></div></div>
+  <div id="hud-balance" class="hidden"><div id="hud-balance-needle"></div><span>BALANCE  Q / E</span></div>
+  <div id="hud-toasts"></div>
+  <div id="hud-cross"></div>
+  <canvas id="hud-map" width="200" height="200"></canvas>
+  <div id="hud-tab" class="hidden"></div>
+  <div id="hud-note" class="hidden"></div>
+  <div id="hud-click" class="hidden">Click to look around</div>
+  <div id="hud-keys">WASD move · Shift run · Ctrl/C crouch · Space jump · E use · Q drop · F whistle · G shoulders · LMB slap · Tab info</div>
+</div>
+<div id="mg-backdrop" class="hidden"><div id="mg-root"></div></div>
+<div id="cine" class="hidden"><div id="cine-text"></div></div>
+
+<!-- MENUS -->
+<div id="menu">
+  <div id="screen-title" class="screen">
+    <h1 class="logo">LOOT<span>CREW</span></h1>
+    <p class="tag">grab it · bag it · don't get cuffed</p>
+    <div class="card narrow">
+      <label>Your name <input id="in-name" maxlength="14" autocomplete="off"></label>
+      <button id="btn-host" class="big">Host a crew</button>
+      <div class="row"><input id="in-code" maxlength="5" placeholder="CODE" autocomplete="off"><button id="btn-join">Join</button></div>
+      <button id="btn-solo" class="ghost">Practice solo (offline)</button>
+      <div id="title-msg" class="msg"></div>
+    </div>
+  </div>
+
+  <div id="screen-lobby" class="screen hidden">
+    <div class="lobby-head">
+      <h2>Safehouse</h2>
+      <div id="lobby-code"></div>
+      <div id="lobby-cash"></div>
+    </div>
+    <div class="lobby-grid">
+      <div class="card">
+        <h3>Crew</h3>
+        <div id="lobby-roster"></div>
+        <h3>Your look</h3>
+        <div id="lobby-skins"></div>
+        <h3 style="margin-top:16px">Mouse sensitivity <span id="sens-val"></span></h3>
+        <input type="range" id="in-sens" min="0.2" max="3" step="0.1" style="width:100%;padding:0">
+        <h3 style="margin-top:16px">Network</h3>
+        <div id="net-stats" style="font:12px monospace;color:#8a94ad">—</div>
+      </div>
+      <div class="card">
+        <h3>Jobs</h3>
+        <div id="lobby-levels"></div>
+      </div>
+      <div class="card">
+        <h3>Black market</h3>
+        <div id="lobby-shop"></div>
+      </div>
+    </div>
+    <div class="lobby-foot">
+      <span id="lobby-msg" class="msg"></span>
+      <button id="btn-ready" class="ghost">Ready</button>
+      <button id="btn-start" class="big">Start heist</button>
+    </div>
+  </div>
+
+  <div id="screen-results" class="screen hidden">
+    <h2 id="res-title"></h2>
+    <div class="card narrow" id="res-body"></div>
+    <button id="btn-back" class="big">Back to safehouse</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
