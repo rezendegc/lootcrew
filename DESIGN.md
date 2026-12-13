@@ -41,7 +41,7 @@ Ctrl+W can't be blocked by a page in a normal tab: we use the Keyboard Lock API 
   cuffs them (1.2 s), the carried item is destroyed, then that guard can't cuff for 10 s.
   A friend frees a cuffed player by holding E 2 s next to them.
   Everyone cuffed, or police timer ends → BUSTED: no cash at all.
-- Guards never leave `guardZone`, and nobody (guards, civilians, patrol cars) can detect a player outside it: the van area is safe.
+- Guards never leave `guardZone`, and nobody (guards, civilians, patrol cars) can detect a player inside the faint 5 m circle behind the van. Guards push apart so they never overlap.
 - Security cameras sweep with a visible cone; seeing a player for 0.8 s = ALARM. Panels disable
   them (wires = permanently, video loop = 30 s). Lasers: touching = ALARM; crouch/jump through.
 - Random events: civilians walking past windows, guard shift change, phone call distracting a

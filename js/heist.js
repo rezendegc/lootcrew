@@ -365,7 +365,7 @@ export class Heist {
         const car = e.t === 'patrolCar', range = car ? 16 : 12, fov = car ? 0.8 : 1.8, ey = car ? 1.0 : 1.6;
         let seen = null;
         for (const p of this.activePlayers()) {
-          if (!this.W.inGuardZone(p.x, p.z)) continue; // loitering by the van is fine
+          if (this.W.isSafe(p.x, p.z)) continue; // loitering by the van is fine
           const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
           if (d > range * (p.crouch ? 0.7 : 1) || Math.abs(angDiff(Math.atan2(dx, dz), m.yaw)) > fov / 2) continue;
           if (!this.W.losClear(m.x, ey, m.z, p.x, p.y + (p.crouch ? 0.9 : 1.5), p.z)) continue;

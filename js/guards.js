@@ -38,7 +38,7 @@ export class GuardSim {
 
   // Visibility of player p from guard eye. Returns 0 (not seen) or a rate multiplier.
   sees(g, p, rangeMul) {
-    if (!this.W.inGuardZone(p.x, p.z)) return 0; // the street/van area is safe from guards
+    if (this.W.isSafe(p.x, p.z)) return 0; // the circle by the van is safe
     const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
     let range = T.guardRange * rangeMul * (p.crouch ? 0.75 : 1);
     if (this.W.isDark(p.x, p.z)) range *= 0.5;
@@ -134,6 +134,26 @@ export class GuardSim {
       const moved = Math.hypot(g.x - g.lx, g.z - g.lz); g.lx = g.x; g.lz = g.z;
       if (spd > 0 && moved < spd * dt * 0.2) { g.stuck += dt; if (g.stuck > 2) { g.stuck = 0; g.path = null; if (g.st === ST.inv || g.st === ST.patrol) this.resume(g); } } else g.stuck = 0;
       g.spd = spd > 0 && g.path ? spd : 0;
+    }
+    this.separate();
+  }
+
+  // Guards are solid to each other: push overlapping pairs apart (sideways when head-on, so they slide past).
+  separate() {
+    const L = this.list, R = 0.75;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j]; let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d >= R) continue;
+      if (d < 1e-3) { const k = (i * 7 + j) * 1.3; dx = Math.sin(k); dz = Math.cos(k); d = 1; }
+      else { // moving toward each other: bias the push sideways (both step to their right)
+        const ax = Math.sin(a.yaw), az = Math.cos(a.yaw);
+        if ((dx * ax + dz * az) / d > 0.7 && a.spd && b.spd) { const sx = -az * 0.6, sz = ax * 0.6; dx = dx / d + sx; dz = dz / d + sz; d = Math.hypot(dx, dz); dx *= 1 / d; dz *= 1 / d; d = 1; }
+        else { dx /= d; dz /= d; d = 1; }
+      }
+      const push = (R - Math.hypot(b.x - a.x, b.z - a.z)) / 2;
+      const pa = this.W.collide(a.x - dx * push, 0, a.z - dz * push, 0.3, 1.8);
+      const pb = this.W.collide(b.x + dx * push, 0, b.z + dz * push, 0.3, 1.8);
+      a.x = pa.x; a.z = pa.z; b.x = pb.x; b.z = pb.z; a.lx = a.x; a.lz = a.z; b.lx = b.x; b.lz = b.z;
     }
   }
 

@@ -5,6 +5,8 @@ import { makeProp, makeLoot, mat } from './props.js';
 
 const WT = 0.2; // wall thickness
 
+const SAFE_R = 5; // radius of the safe circle behind the van
+
 export class World {
   constructor(level, scene) {
     this.L = level; this.scene = scene;
@@ -105,6 +107,8 @@ export class World {
   }
   isDark(x, z) { return this.darkRects.some(r => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]); }
   inGuardZone(x, z) { const g = this.L.guardZone; return !g || (x >= g[0] && x <= g[2] && z >= g[1] && z <= g[3]); }
+  // Only the circle around the van is safe from being spotted (guards, civilians, patrol cars).
+  isSafe(x, z) { const b = this.vanBack, v = this.L.van; if (!b) return false; return Math.hypot(x - b.x, z - b.z) < SAFE_R || Math.hypot(x - v.x, z - v.z) < 3.2; }
 
   // ---------- building ----------
   build() {
@@ -356,6 +360,8 @@ export class World {
     // rear marker
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.4, 32), new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.5 }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.03, -3.6); g.add(ring);
+    const safe = new THREE.Mesh(new THREE.RingGeometry(SAFE_R - 0.08, SAFE_R, 64), new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.35, depthWrite: false }));
+    safe.rotation.x = -Math.PI / 2; safe.position.set(0, 0.035, -3.6); g.add(safe);
     this.root.add(g); this.van = g; this.vanRing = ring;
     const r = v.rot || 0, s = Math.abs(Math.sin(r)) > 0.7;
     const w = s ? 5.2 : 2.2, d = s ? 2.2 : 5.2;
