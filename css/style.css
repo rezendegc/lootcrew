@@ -103,3 +103,5 @@ button.on{border-color:var(--green);color:var(--green)}
 #mg-root{width:640px;height:460px;position:relative}
 #cine{position:fixed;inset:0;pointer-events:none;z-index:15;background:linear-gradient(#000 0 9%,transparent 9% 91%,#000 91%)}
 #cine-text{position:absolute;bottom:13%;width:100%;text-align:center;font:900 44px Impact,sans-serif;letter-spacing:3px;text-shadow:0 4px 12px #000}
+#hud-whistle{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);font:600 12px system-ui;color:#8a94ad;background:rgba(10,12,20,.6);padding:3px 10px;border-radius:10px;letter-spacing:.04em}
+#hud-whistle.ready{color:#4dff9a}

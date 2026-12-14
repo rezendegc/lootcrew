@@ -5,7 +5,7 @@ export const T = {
   reach: 1.7, grabStand: 2.05, grabRider: 3.5,
   guardWalk: 1.6, guardRun: 4.1, guardFov: Math.PI / 2, guardRange: 14,
   camSpot: 0.8, cuffTime: 1.1, cuffCd: 10, freeTime: 2, police: 60,
-  detDecay: 0.6, detQuiet: 4, runDet: 2, jumpDet: 3, whistleDet: 6, failDet: 5, smashDet: 35, civDet: 35,
+  detDecay: 0.6, detQuiet: 4, runDet: 2, jumpDet: 3, whistleDet: 6, whistleCd: 60, failDet: 5, smashDet: 35, civDet: 35,
   hearRun: 8, hearJump: 10, hearWhistle: 20, slapCd: 1,
   netHz: 10,
 };
