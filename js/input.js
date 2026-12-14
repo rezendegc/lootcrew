@@ -11,6 +11,7 @@ export const Input = {
       if (!this.enabled) return;
       if (e.target && e.target.tagName === 'INPUT') return;
       const k = e.code;
+      if (k === 'Escape' && this.locked) this.unlock(); // keyboard lock swallows Esc: release the mouse ourselves
       if (e.ctrlKey || e.metaKey || ['Tab', 'Space', 'F1', 'F3', 'F5', 'ControlLeft', 'ControlRight', 'AltLeft'].includes(k)) e.preventDefault();
       if (!this.keys.has(k)) this.pressed.add(k);
       this.keys.add(k);
@@ -42,11 +43,21 @@ export const Input = {
   },
   lock() {
     const plain = () => { try { const q = this.el.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } };
-    try {
-      const p = this.el.requestPointerLock({ unadjustedMovement: true }); // raw input: no OS acceleration, fewer spikes
-      if (p && p.catch) p.catch(() => plain()); // not supported on this platform -> normal lock
-    } catch (e) { plain(); }
-    if (document.fullscreenElement && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => { });
+    const pointer = () => {
+      try {
+        const p = this.el.requestPointerLock({ unadjustedMovement: true }); // raw input: no OS acceleration, fewer spikes
+        if (p && p.catch) p.catch(() => plain()); // not supported on this platform -> normal lock
+      } catch (e) { plain(); }
+    };
+    // Ctrl+W can only be captured in fullscreen with Keyboard Lock (Chrome/Edge). So clicking into the
+    // game goes fullscreen and locks the keyboard: Ctrl+W then just crouches + walks. Hold Esc to leave.
+    // Both requests must happen synchronously inside the click (fullscreen consumes the user gesture).
+    const kb = navigator.keyboard && navigator.keyboard.lock;
+    const keyLock = () => navigator.keyboard.lock().catch(() => { });
+    if (kb && !document.fullscreenElement && document.fullscreenEnabled) {
+      try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { keyLock(); if (!document.pointerLockElement) pointer(); }, () => { }); } catch (e) { }
+    } else if (kb && document.fullscreenElement) keyLock();
+    pointer();
   },
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
   down(...codes) { return codes.some(c => this.keys.has(c)); },

@@ -27,6 +27,7 @@ A co-op 3D stealth heist game for 3 friends (up to 4), playable in the browser.
 | 4 | camera jammer (if owned) |
 | Tab | job info: loot list, notes found, keycards |
 | − / = | volume down / up (also a slider in the safehouse, with mouse sensitivity) |
+| Esc (hold) | leave fullscreen. Clicking into the game goes fullscreen so Ctrl+W can't close the tab (Chrome/Edge) |
 
 Ctrl+W can't be blocked by a web page. Play in fullscreen (F11), which lets the game capture it, or crouch with **C**. The tab also asks before closing.
 
