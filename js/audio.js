@@ -11,7 +11,7 @@ function ensure() {
   if (ctx) return true;
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.7 * vol * vol; master.connect(ctx.destination);
     for (const [k, v] of Object.entries(SOUNDS)) {
       const list = Array.isArray(v) ? v : [v];
       buffers.set(k, list.map(() => null));
@@ -20,6 +20,9 @@ function ensure() {
   } catch (e) { return false; }
   return true;
 }
+let vol = Math.max(0, Math.min(1, +(localStorage.getItem('lootcrew_vol') ?? 0.8)));
+export function getVolume() { return vol; }
+export function setVolume(v) { vol = Math.max(0, Math.min(1, +v)); localStorage.setItem('lootcrew_vol', vol); if (master) master.gain.setTargetAtTime(0.7 * vol * vol, ctx.currentTime, 0.02); }
 export function unlockAudio() { if (ensure() && ctx.state === 'suspended') ctx.resume(); }
 export function setListener(x, z) { listener.x = x; listener.z = z; }
 

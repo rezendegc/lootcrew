@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Net, workerTimer } from './net.js';
 import { Input } from './input.js';
-import { initAudio, unlockAudio, sfx } from './audio.js';
+import { initAudio, unlockAudio, sfx, getVolume, setVolume } from './audio.js';
 import { initAssets, preloadForLevel } from './assets.js';
 import { SHOP, SKINS, PLAYER_COLORS } from './data.js';
 import { LEVELS } from './levels/index.js';
@@ -138,6 +138,9 @@ $('lobby-shop').onclick = (e) => { const el = e.target.closest('[data-buy]'); if
 $('btn-ready').onclick = () => act('ready');
 $('in-sens').value = Input.sens; $('sens-val').textContent = Input.sens.toFixed(1) + '×';
 $('in-sens').oninput = (e) => { Input.setSens(e.target.value); $('sens-val').textContent = Input.sens.toFixed(1) + '×'; };
+const showVol = () => { $('in-vol').value = Math.round(getVolume() * 100); $('vol-val').textContent = Math.round(getVolume() * 100) + '%'; };
+showVol(); $('in-vol').oninput = (e) => { setVolume(e.target.value / 100); showVol(); }; $('in-vol').onchange = () => sfx('cash');
+window.addEventListener('lootcrew-vol', showVol);
 $('btn-start').onclick = () => {
   if (!Net.isHost || !lobby.level) return;
   const roster = {}; for (const [id, p] of Object.entries(lobby.players)) roster[id] = { name: p.name, skin: p.skin, color: p.color };

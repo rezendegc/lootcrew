@@ -5,7 +5,7 @@ import { World } from './world.js';
 import { GuardSim, GST, angDiff } from './guards.js';
 import { createCharacter } from './characters.js';
 import { Input } from './input.js';
-import { sfx, setListener, music } from './audio.js';
+import { sfx, setListener, music, getVolume, setVolume } from './audio.js';
 import { T, SKINS, LOOT_ICON } from './data.js';
 import { MINIGAMES } from './minigames/index.js';
 
@@ -615,6 +615,7 @@ export class Heist {
       else if (act && Input.hit('KeyE')) act();
       // drop
       if (Input.hit('KeyQ') && px.carry.length && !o.riderId) this.intent('drop');
+      if (Input.hit('Minus', 'Equal', 'NumpadSubtract', 'NumpadAdd')) { setVolume(getVolume() + (Input.hit('Minus', 'NumpadSubtract') ? -0.1 : 0.1)); this.showToast('Volume ' + Math.round(getVolume() * 100) + '%'); window.dispatchEvent(new Event('lootcrew-vol')); }
       // whistle
       this.timers.whistle -= dt;
       if (Input.hit('KeyF')) {
