@@ -51,7 +51,7 @@ export class Heist {
     this.avatars = new Map(); this.gav = []; this.civAv = []; this.carObjs = [];
     this.labels = new Map();
     this.timers = { send: 0, snap: 0, whistle: 0, slap: 0, hud: 0, cone: 0, mm: 0 };
-    this.hold = null; this.mg = null; this.balance = 0; this.balV = 0; this.lastDirtyV = -1; this.dirty = true;
+    Input.modal = false; this.hold = null; this.mg = null; this.balance = 0; this.balV = 0; this.lastDirtyV = -1; this.dirty = true;
     this.noteSeen = new Set(); this.toastQ = [];
     this.setupVisuals();
     this.buildMinimap();
@@ -690,12 +690,12 @@ export class Heist {
     const G = MINIGAMES[id]; if (!G) { onOk(); return; }
     if (this.mg) return;
     const ac = new AbortController();
-    this.mg = { ac }; Input.unlock();
+    this.mg = { ac }; Input.unlock(); Input.modal = true;
     const back = $('mg-backdrop'), root = $('mg-root'); root.innerHTML = ''; back.classList.remove('hidden');
     const ctx = { root, difficulty: Math.max(1, Math.min(5, this.L.difficulty || 1)), tools: this.tools, params, sfx: (n) => sfx(n), signal: ac.signal };
     let res;
     Promise.resolve().then(() => G.open(ctx)).then(r => res = r).catch(e => { console.error(e); res = 'cancel'; }).finally(() => {
-      back.classList.add('hidden'); root.innerHTML = ''; this.mg = null;
+      back.classList.add('hidden'); root.innerHTML = ''; this.mg = null; Input.modal = false;
       if (res === 'success') onOk();
       else if (res === 'fail') { sfx('fail'); this.intent('noise', { amt: T.failDet, r: 6 }); this.showToast('Botched it — that was loud', 'bad'); }
       setTimeout(() => Input.lock(), 50);

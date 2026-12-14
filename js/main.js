@@ -46,6 +46,7 @@ function show(screen) {
   $('menu').classList.toggle('ingame', !screen);
   $('hud').classList.toggle('hidden', !!screen);
   Input.enabled = !screen;
+  if (screen) Input.exitFull();
 }
 
 // ---------- title ----------
@@ -141,6 +142,7 @@ $('in-sens').oninput = (e) => { Input.setSens(e.target.value); $('sens-val').tex
 const showVol = () => { $('in-vol').value = Math.round(getVolume() * 100); $('vol-val').textContent = Math.round(getVolume() * 100) + '%'; };
 showVol(); $('in-vol').oninput = (e) => { setVolume(e.target.value / 100); showVol(); }; $('in-vol').onchange = () => sfx('cash');
 window.addEventListener('lootcrew-vol', showVol);
+$('in-fs').checked = Input.fsPref; $('in-fs').onchange = (e) => Input.setFs(e.target.checked);
 $('btn-start').onclick = () => {
   if (!Net.isHost || !lobby.level) return;
   const roster = {}; for (const [id, p] of Object.entries(lobby.players)) roster[id] = { name: p.name, skin: p.skin, color: p.color };

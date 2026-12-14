@@ -105,3 +105,6 @@ button.on{border-color:var(--green);color:var(--green)}
 #cine-text{position:absolute;bottom:13%;width:100%;text-align:center;font:900 44px Impact,sans-serif;letter-spacing:3px;text-shadow:0 4px 12px #000}
 #hud-whistle{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);font:600 12px system-ui;color:#8a94ad;background:rgba(10,12,20,.6);padding:3px 10px;border-radius:10px;letter-spacing:.04em}
 #hud-whistle.ready{color:#4dff9a}
+label.chk{flex-direction:row;align-items:flex-start;gap:8px;margin-top:14px;cursor:pointer;color:var(--fg,#e8ecf5);text-align:left}
+label.chk input{width:auto;margin:2px 0 0;padding:0}
+label.chk small{display:block;color:var(--dim);font-size:11px;margin-top:2px}

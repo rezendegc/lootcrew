@@ -1,8 +1,8 @@
 // Keyboard + mouse. Blocks browser shortcuts (Ctrl+S/D/F...) while playing.
-// Ctrl+W can't be blocked in a normal tab: Keyboard Lock in fullscreen + beforeunload guard.
+// Ctrl+W can't be blocked in a normal tab: fullscreen + Keyboard Lock while playing, beforeunload guard otherwise.
 export const Input = {
   keys: new Set(), pressed: new Set(), mouseDX: 0, mouseDY: 0, wheel: 0, clicked: false,
-  enabled: false, locked: false, el: null, lockAt: 0,
+  enabled: false, locked: false, el: null, lockAt: 0, modal: false,
   sens: +(localStorage.getItem('lootcrew_sens') || 1),
   setSens(v) { this.sens = Math.max(0.2, Math.min(3, +v || 1)); localStorage.setItem('lootcrew_sens', this.sens); },
   init(el) {
@@ -11,7 +11,7 @@ export const Input = {
       if (!this.enabled) return;
       if (e.target && e.target.tagName === 'INPUT') return;
       const k = e.code;
-      if (k === 'Escape' && this.locked) this.unlock(); // keyboard lock swallows Esc: release the mouse ourselves
+      if (k === 'Escape' && !this.modal) { this.unlock(); this.exitFull(); } // keyboard lock swallows Esc: do what Esc normally does (minigames use it to cancel)
       if (e.ctrlKey || e.metaKey || ['Tab', 'Space', 'F1', 'F3', 'F5', 'ControlLeft', 'ControlRight', 'AltLeft'].includes(k)) e.preventDefault();
       if (!this.keys.has(k)) this.pressed.add(k);
       this.keys.add(k);
@@ -35,30 +35,39 @@ export const Input = {
     el.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
       if (!this.locked) { this.lock(); return; }
+      if (!document.fullscreenElement) this.enterFull();
       if (e.button === 0) this.clicked = true;
     });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; if (this.locked) this.lockAt = performance.now(); });
     addEventListener('beforeunload', (e) => { if (this.enabled) { e.preventDefault(); e.returnValue = ''; } });
     addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
   },
-  lock() {
-    const plain = () => { try { const q = this.el.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } };
-    const pointer = () => {
-      try {
-        const p = this.el.requestPointerLock({ unadjustedMovement: true }); // raw input: no OS acceleration, fewer spikes
-        if (p && p.catch) p.catch(() => plain()); // not supported on this platform -> normal lock
-      } catch (e) { plain(); }
-    };
-    // Ctrl+W can only be captured in fullscreen with Keyboard Lock (Chrome/Edge). So clicking into the
-    // game goes fullscreen and locks the keyboard: Ctrl+W then just crouches + walks. Hold Esc to leave.
-    // Both requests must happen synchronously inside the click (fullscreen consumes the user gesture).
-    const kb = navigator.keyboard && navigator.keyboard.lock;
-    const keyLock = () => navigator.keyboard.lock().catch(() => { });
-    if (kb && !document.fullscreenElement && document.fullscreenEnabled) {
-      try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { keyLock(); if (!document.pointerLockElement) pointer(); }, () => { }); } catch (e) { }
-    } else if (kb && document.fullscreenElement) keyLock();
-    pointer();
+  // Ctrl+W can only be captured in fullscreen with Keyboard Lock (Chrome/Edge). So clicking into the
+  // game goes fullscreen (unless turned off in the safehouse) and locks the keyboard: Ctrl+W then just
+  // crouch-walks. One Esc tap leaves fullscreen and frees the mouse; the next click goes back in.
+  fsPref: localStorage.getItem('lootcrew_fs') !== '0',
+  setFs(on) { this.fsPref = !!on; localStorage.setItem('lootcrew_fs', on ? '1' : '0'); if (!on) this.exitFull(); },
+  enterFull() {
+    if (!this.fsPref || document.fullscreenElement || !document.fullscreenEnabled) return;
+    try {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+        if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => { });
+        if (!document.pointerLockElement && this.enabled) this.pointer();
+      }, () => { });
+    } catch (e) { }
   },
+  exitFull() {
+    if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  },
+  pointer() {
+    const plain = () => { try { const q = this.el.requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } };
+    try {
+      const p = this.el.requestPointerLock({ unadjustedMovement: true }); // raw input: no OS acceleration, fewer spikes
+      if (p && p.catch) p.catch(() => plain()); // not supported on this platform -> normal lock
+    } catch (e) { plain(); }
+  },
+  lock() { this.enterFull(); this.pointer(); }, // fullscreen first: it needs the click's user gesture
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
   down(...codes) { return codes.some(c => this.keys.has(c)); },
   hit(...codes) { return codes.some(c => this.pressed.has(c)); },
