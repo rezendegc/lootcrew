@@ -21,7 +21,7 @@ A co-op 3D stealth heist game for 3 friends (up to 4), playable in the browser.
 | E | use / grab / stash loot at the van / hold to free a cuffed friend |
 | Q | drop an item · while carrying a friend: balance left |
 | E (carrying a friend) | balance right |
-| F | whistle (lures guards; needs the Whistle; one whistle per minute for the whole crew) |
+| F | whistle (lures guards; needs the Whistle; each player can whistle once a minute) |
 | G | climb onto / off a friend's shoulders |
 | Left click | slap a friend |
 | 4 | camera jammer (if owned) |

@@ -22,7 +22,7 @@ export class Heist {
     this.scene = new THREE.Scene();
     this.W = new World(this.L, this.scene);
     this.cap = this.tools.has('bigduffel') ? 3 : this.tools.has('duffel') ? 2 : 1;
-    const dyn = { loot: {}, doors: {}, cont: {}, cards: [], notes: [], off: {}, pan: {}, secured: 0, jam: 0, wh: 0 };
+    const dyn = { loot: {}, doors: {}, cont: {}, cards: [], notes: [], off: {}, pan: {}, secured: 0, jam: 0 };
     for (const l of this.L.loot || []) dyn.loot[l.id] = { s: 'w' };
     for (const d of this.L.doors || []) dyn.doors[d.id] = { o: d.lock ? 0 : 0, u: d.lock ? 0 : 1 };
     this.S = { t: 0, det: 0, quiet: 0, alarm: false, alarmAt: 0, over: null, pos: {}, px: {}, dyn, gd: [], camSpot: [], civSee: [] };
@@ -234,8 +234,8 @@ export class Heist {
       }
       case 'whistle': {
         if (!this.tools.has('whistle')) return;
-        if (S.t < (S.dyn.wh || 0)) return; // team cooldown
-        S.dyn.wh = S.t + T.whistleCd; this.markDirty();
+        if (S.t < (px.wh || 0)) return; // per-player cooldown
+        px.wh = S.t + T.whistleCd; this.markDirty();
         this.addDet(T.whistleDet); this.G.hear(pos[0], pos[2], T.hearWhistle);
         this.fx({ k: 'sfx', n: 'whistle', x: pos[0], z: pos[2], r: 30 });
         break;
@@ -622,7 +622,7 @@ export class Heist {
       this.timers.whistle -= dt;
       if (Input.hit('KeyF')) {
         if (!this.tools.has('whistle')) this.showToast('Buy the whistle at the black market', 'bad');
-        else if (this.S.t < (this.S.dyn.wh || 0)) this.showToast('Whistle cooling down: ' + Math.ceil(this.S.dyn.wh - this.S.t) + 's', 'bad');
+        else if (this.S.t < ((this.S.px[this.myId] || {}).wh || 0)) this.showToast('Your whistle is cooling down: ' + Math.ceil(this.S.px[this.myId].wh - this.S.t) + 's', 'bad');
         else if (this.timers.whistle <= 0) { this.timers.whistle = 1; this.intent('whistle'); }
       }
       if (Input.hit('Digit4') && this.tools.has('jammer')) this.intent('jam');
@@ -836,7 +836,7 @@ export class Heist {
       $('hud-loot').textContent = money(S.dyn.secured) + ' / ' + money(this.total);
       $('hud-det-fill').style.width = S.det + '%';
       $('hud-alarm').classList.toggle('hidden', !S.alarm);
-      if (this.tools.has('whistle')) { const w = Math.ceil((S.dyn.wh || 0) - S.t), el = $('hud-whistle'); el.classList.remove('hidden'); el.textContent = w > 0 ? '🎵 whistle ' + w + 's' : '🎵 F whistle ready'; el.classList.toggle('ready', w <= 0); }
+      if (this.tools.has('whistle')) { const w = Math.ceil(((S.px[this.myId] || {}).wh || 0) - S.t), el = $('hud-whistle'); el.classList.remove('hidden'); el.textContent = w > 0 ? '🎵 whistle ' + w + 's' : '🎵 F whistle ready'; el.classList.toggle('ready', w <= 0); }
       if (S.alarm) $('hud-police').textContent = Math.max(0, Math.ceil((L.police || T.police) - (S.t - S.alarmAt)));
       let crew = '';
       for (const id of Object.keys(this.roster)) {

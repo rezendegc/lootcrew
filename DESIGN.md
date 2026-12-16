@@ -140,7 +140,7 @@ export const TEXTURES = { wood, tile, carpet, marble, concrete, grass, asphalt, 
 Anything missing falls back to procedural geometry / synthesized sound, so the game never breaks.
 
 ## 6. Shop (crew cash, saved by the host in localStorage)
-Tools (id → effect): `whistle` (F ability, 60 s cooldown shared by the team) · `duffel` (carry 2) · `bigduffel` (carry 3) ·
+Tools (id → effect): `whistle` (F ability, 60 s cooldown per player) · `duffel` (carry 2) · `bigduffel` (carry 3) ·
 `pickpro` (lockpick −1 difficulty, show set pins) · `pickmaster` (−2) · `stetho` (safe: louder clicks +
 visual meter) · `manual` (wires: shows the rule card) · `cracker` (keypad: brute-force helper shows
 correct digits) · `cutter` (glass cases cut quietly; without it you smash: +35 detection) ·
