@@ -80,7 +80,7 @@ export class World {
   losClear(ax, ay, az, bx, by, bz, ignore) {
     const dx = bx - ax, dy = by - ay, dz = bz - az;
     for (const b of this.query(ax, az, bx, bz)) {
-      if (!b.solid || !b.los || b === ignore) continue;
+      if (!(b.solid || b.sight) || !b.los || b === ignore) continue;
       let t0 = 0.0, t1 = 1.0, ok = true;
       for (const [o, d, mn, mx] of [[ax, dx, b.x0, b.x1], [ay, dy, b.y0, b.y1], [az, dz, b.z0, b.z1]]) {
         if (Math.abs(d) < 1e-9) { if (o < mn || o > mx) { ok = false; break; } }
@@ -95,7 +95,7 @@ export class World {
     let best = maxD;
     const bx = ax + dx * maxD, bz = az + dz * maxD;
     for (const b of this.query(ax, az, bx, bz)) {
-      if (!b.solid || b.kind === 'prop' || b.kind === 'glass') continue;
+      if (!(b.solid || b.sight) || b.kind === 'prop' || b.kind === 'glass') continue;
       let t0 = 0, t1 = maxD, ok = true;
       for (const [o, d, mn, mx] of [[ax, dx, b.x0, b.x1], [ay, dy, b.y0, b.y1], [az, dz, b.z0, b.z1]]) {
         if (Math.abs(d) < 1e-9) { if (o < mn || o > mx) { ok = false; break; } }
@@ -243,11 +243,14 @@ export class World {
     this.root.add(hinge);
     const box = alongX ? this.addBox(d.x - ww / 2, 0, d.z - 0.06, d.x + ww / 2, 2.25, d.z + 0.06, 'door', { id: d.id })
       : this.addBox(d.x - 0.06, 0, d.z - ww / 2, d.x + 0.06, 2.25, d.z + ww / 2, 'door', { id: d.id });
-    this.doors.set(d.id, { def: d, hinge, box, lamp, open: 0, target: 0, alongX });
+    // where the leaf stands when open: blocks sight only (guards, cameras, vision cones), not movement
+    const leaf = alongX ? this.addBox(hx - 0.06, 0, hz, hx + 0.14, 2.2, hz + ww, 'door', { id: d.id, solid: false, leaf: true })
+      : this.addBox(hx, 0, hz - 0.06, hx + ww, 2.2, hz + 0.14, 'door', { id: d.id, solid: false, leaf: true });
+    this.doors.set(d.id, { def: d, hinge, box, leaf, lamp, open: 0, target: 0, alongX });
   }
   setDoor(id, open, unlocked) {
     const D = this.doors.get(id); if (!D) return;
-    D.target = open ? 1 : 0; D.box.solid = !open;
+    D.target = open ? 1 : 0; D.box.solid = !open; D.leaf.sight = !!open;
     if (D.lamp && unlocked) { D.lamp.material.color.set('#4dff9a'); D.lamp.material.emissive.set('#4dff9a'); }
   }
 
